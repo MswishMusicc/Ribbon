@@ -1,0 +1,21 @@
+RIBBONS by W.I.S.H - 64-bit
+
+WINDOWS (FL Studio, Ableton Live, Studio One, Cubase, Reaper)
+1. Close your DAW.
+2. Copy the whole RIBBONS.vst3 folder into   C:\Program Files\Common Files\VST3
+3. Open your DAW and rescan plugins. In FL Studio: Options > Manage plugins > Find installed plugins.
+
+MAC (macOS 10.13 or later, Apple silicon and Intel)
+1. Copy RIBBONS.vst3 into        /Library/Audio/Plug-Ins/VST3
+2. For Logic Pro and GarageBand, copy RIBBONS.component into   /Library/Audio/Plug-Ins/Components
+3. The files are not signed with a paid Apple certificate, so macOS may block them. If so, open Terminal and run:
+   sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/RIBBONS.vst3 /Library/Audio/Plug-Ins/Components/RIBBONS.component
+
+PRO TOOLS
+Pro Tools only loads AAX plugins, not VST3. A VST3 wrapper such as Blue Cat's PatchWork can host RIBBONS inside Pro Tools.
+
+USING IT
+RIBBONS is an EFFECT: load it on a mixer track or vocal insert. Pick a preset, then play the track for a few seconds so AUTO GAIN can set the level.
+Turn on ZERO LATENCY while recording and leave it off while mixing.
+Double-click a knob to reset it. Hold Shift for fine moves. Click a number to type a value.
+"Dry No FX" is a true clean starting point: it leaves your audio untouched.

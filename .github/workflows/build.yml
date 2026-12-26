@@ -1,0 +1,81 @@
+name: Build RIBBONS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test sound and screen
+        run: build/RibbonsTests_artefacts/Release/RibbonsTests.exe
+      - name: Validate the VST3
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip pluginval
+          $p = Start-Process pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--validate-in-process','--output-dir','.','--validate','build/RIBBONS_artefacts/Release/VST3/RIBBONS.vst3' -NoNewWindow -Wait -PassThru
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory RIBBONS-Windows | Out-Null
+          Copy-Item -Recurse build/RIBBONS_artefacts/Release/VST3/RIBBONS.vst3 RIBBONS-Windows/
+          Copy-Item INSTALL.txt RIBBONS-Windows/
+          Compress-Archive RIBBONS-Windows/* RIBBONS-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RIBBONS-Windows
+          path: RIBBONS-Windows.zip
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DRIBBONS_STANDALONE=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test sound and screen
+        run: build/RibbonsTests_artefacts/Release/RibbonsTests
+      - name: Sign and validate
+        run: |
+          VST=build/RIBBONS_artefacts/Release/VST3/RIBBONS.vst3; AU=build/RIBBONS_artefacts/Release/AU/RIBBONS.component
+          codesign --force --deep -s - "$VST"; codesign --force --deep -s - "$AU"
+          lipo -info "$VST/Contents/MacOS/RIBBONS"
+          curl -sSfL https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip -o pluginval.zip && unzip -q pluginval.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$PWD/$VST"
+          mkdir -p ~/Library/Audio/Plug-Ins/Components && cp -R "$AU" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Rbbn Wish
+      - name: Package
+        run: |
+          mkdir RIBBONS-Mac && cp -R build/RIBBONS_artefacts/Release/VST3/RIBBONS.vst3 build/RIBBONS_artefacts/Release/AU/RIBBONS.component INSTALL.txt RIBBONS-Mac/
+          cd RIBBONS-Mac && zip -qry ../RIBBONS-Mac.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RIBBONS-Mac
+          path: RIBBONS-Mac.zip
+  release:
+    needs: [windows, mac]
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.mac.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then gh release upload v1.0.0 RIBBONS-*.zip --clobber
+          else gh release create v1.0.0 RIBBONS-*.zip --target "$GITHUB_SHA" --title "RIBBONS 1.0.0" --notes-file INSTALL.txt; fi
