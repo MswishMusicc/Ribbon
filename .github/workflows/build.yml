@@ -36,7 +36,7 @@ jobs:
           name: RIBBONS-Windows
           path: RIBBONS-Windows.zip
   mac:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # still builds for Apple silicon and Intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
